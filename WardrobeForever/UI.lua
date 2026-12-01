@@ -1018,6 +1018,7 @@ local function BuildRuleSearch(page, input)
         if not result then return end
         popup.searchText, popup.completion = result.name, nil
         box:SetText(result.name)
+        box:ClearHighlightText()
         box:SetCursorPosition(#result.name)
         UpdateRuleSearch(popup)
     end)
