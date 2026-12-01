@@ -2,6 +2,12 @@ local _, WF = ...
 if WF.locale ~= "koKR" then return end
 
 WF.translations = {
+    ["Search"] = "검색",
+    ["Name or ID"] = "이름 또는 ID",
+    ["No matching suggestions."] = "일치하는 제안이 없습니다.",
+    ["No active form"] = "활성화된 변신 형태 없음",
+    ["Current auras are unavailable here. Enter an exact name or spell ID."] = "여기서는 현재 오라를 확인할 수 없습니다. 정확한 이름이나 주문 ID를 입력하세요.",
+    ["Automatic switching is waiting for aura data."] = "자동 장비 교체가 오라 정보를 기다리는 중입니다.",
     ["Getting started"] = "시작하기",
     ["Save and compare your sets"] = "세트 저장 및 비교",
     ["In Sets, save the pieces you wear or open Blizzard’s Equipment Manager."] = "세트 탭에서 착용 중인 장비를 저장하거나 블리자드 장비 관리창을 여세요.",

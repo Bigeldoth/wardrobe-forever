@@ -2,6 +2,12 @@ local _, WF = ...
 if WF.locale ~= "ruRU" then return end
 
 WF.translations = {
+    ["Search"] = "Поиск",
+    ["Name or ID"] = "Название или ID",
+    ["No matching suggestions."] = "Совпадений нет.",
+    ["No active form"] = "Нет активной формы",
+    ["Current auras are unavailable here. Enter an exact name or spell ID."] = "Здесь текущие ауры недоступны. Введите точное название или ID заклинания.",
+    ["Automatic switching is waiting for aura data."] = "Автосмена ожидает данных об аурах.",
     ["Getting started"] = "Быстрый старт",
     ["Save and compare your sets"] = "Сохраняйте и сравнивайте комплекты",
     ["In Sets, save the pieces you wear or open Blizzard’s Equipment Manager."] = "На вкладке «Комплекты» сохраните надетые предметы или откройте менеджер экипировки Blizzard.",

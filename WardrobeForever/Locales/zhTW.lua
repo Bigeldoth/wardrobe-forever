@@ -2,6 +2,12 @@ local _, WF = ...
 if WF.locale ~= "zhTW" then return end
 
 WF.translations = {
+    ["Search"] = "搜尋",
+    ["Name or ID"] = "名稱或 ID",
+    ["No matching suggestions."] = "沒有符合的建議。",
+    ["No active form"] = "無啟用形態",
+    ["Current auras are unavailable here. Enter an exact name or spell ID."] = "此處無法讀取目前的光環。請輸入確切名稱或法術 ID。",
+    ["Automatic switching is waiting for aura data."] = "自動切換正在等待光環資料。",
     ["Getting started"] = "快速上手",
     ["Save and compare your sets"] = "儲存及比較裝備配置",
     ["In Sets, save the pieces you wear or open Blizzard’s Equipment Manager."] = "在「配置」中儲存目前穿戴的裝備，或開啟 Blizzard 的裝備管理員。",

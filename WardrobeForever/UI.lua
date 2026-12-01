@@ -36,15 +36,17 @@ local gearStateText = {
     ignored = L("Ignoré par cet ensemble", "Ignored by this set"),
 }
 local rulesPerPage = 4
+local ruleSearchLimit = 8
+local noRuleSearchResults = L("Aucune suggestion correspondante.", "No matching suggestions.")
 local ruleTypes = {
     { id = "underwater", label = L("Sous l’eau", "Underwater") },
     { id = "swimming", label = L("En nageant", "Swimming") },
-    { id = "zone", label = L("Zone", "Zone"), value = true, required = true },
+    { id = "zone", label = L("Zone", "Zone"), value = true, required = true, search = true },
     { id = "instance", label = L("Instance", "Instance"), value = true },
     { id = "mounted", label = L("Sur une monture", "Mounted") },
     { id = "pvp", label = L("Champ de bataille / arène", "Battleground / Arena") },
-    { id = "stance", label = L("Posture ou forme", "Stance or form"), value = true },
-    { id = "aura", label = L("Aura active", "Active aura"), value = true, required = true },
+    { id = "stance", label = L("Posture ou forme", "Stance or form"), value = true, search = true },
+    { id = "aura", label = L("Aura active", "Active aura"), value = true, required = true, search = true },
 }
 local ruleTypeByID = {}
 for _, ruleType in ipairs(ruleTypes) do
@@ -403,6 +405,7 @@ function UI:SelectRule(index)
     self.ruleIndex = index
     self.draftType = rule and rule.type or "underwater"
     self.draftSet = rule and rule.setID or SelectedSetID()
+    self.frame.ruleSearchPopup:Hide()
     self.valueInput:ClearFocus()
     self.valueInput:SetText(rule and rule.value or "")
     self:Refresh()
@@ -480,14 +483,15 @@ local function DescribeRule(index, rule, set)
     local kind = ruleTypeByID[rule.type]
     local condition = kind and kind.label or rule.type
     if kind and kind.value and rule.value and rule.value ~= "" then
-        condition = condition .. " · " .. rule.value
+        local label = kind.search and WF.RuleSearch and WF.RuleSearch:GetLabel(rule.type, rule.value)
+        condition = condition .. " · " .. (label or rule.value)
     end
     return ("%d. %s  →  %s"):format(index, condition, set and set.name or L("Ensemble supprimé", "Deleted set"))
 end
 
 local function RefreshRuleStatus(frame)
     local state = WF:GetAutomaticRuleStatus()
-    local summary = L("Aucune règle correspondante.", "No matching rule.")
+    local summary = state.matchUnknown and "" or L("Aucune règle correspondante.", "No matching rule.")
     if state.rule then
         local title = state.applied and L("Règle appliquée : %s", "Applied rule: %s")
             or L("Règle correspondante : %s", "Matching rule: %s")
@@ -544,6 +548,7 @@ function UI:RefreshRules()
     local draftSet = self.draftSet and WF:GetSet(self.draftSet)
     local value = self.valueInput:GetText():match("^%s*(.-)%s*$")
     self.valueInput:SetShown(ruleType and ruleType.value or false)
+    frame.searchRule:SetShown(ruleType and ruleType.search == true and WF.RuleSearch ~= nil or false)
     local editing = self.ruleIndex and rules[self.ruleIndex] ~= nil
     frame.ruleEditorTitle:SetText(editing and L("Modifier la règle", "Edit rule") or L("Nouvelle règle", "New rule"))
     frame.saveRule:SetText(editing and L("Enregistrer", "Save rule") or L("Ajouter", "Add rule"))
@@ -803,9 +808,12 @@ end
 
 function UI:SelectTab(index)
     if self.selectedTab == index then return end
-    if self.selectedTab == rulesTab then self.valueInput:ClearFocus() end
 
     local frame = self.frame
+    if self.selectedTab == rulesTab then
+        frame.ruleSearchPopup:Hide()
+        self.valueInput:ClearFocus()
+    end
     self.selectedTab = index
     for page, content in ipairs(frame.wardrobePages) do
         content:SetShown(page == index)
@@ -910,6 +918,108 @@ local function BuildSets(frame, page)
     frame.bankInfo = Label(page, "", 196, -423, 519)
 end
 
+local function ApplyRuleSearchResult(popup, result)
+    if not result then return end
+    popup:Hide()
+    UI.valueInput:SetText(result.value)
+end
+
+local function UpdateRuleSearch(popup)
+    local results, restriction = WF.RuleSearch:GetResults(UI.draftType, popup.query:GetText())
+    local count = math.min(#results, ruleSearchLimit)
+    popup.count = count
+    popup.empty:SetShown(count == 0)
+    if count == 0 then
+        popup.empty:SetText(restriction or noRuleSearchResults)
+        popup:SetHeight(math.max(88, 72 + popup.empty:GetStringHeight()))
+    else
+        popup:SetHeight(65 + count * 23)
+    end
+    for index, row in ipairs(popup.rows) do
+        local result = results[index]
+        row.result = result
+        row:SetShown(result ~= nil)
+        row:SetEnabled(result ~= nil)
+        if result then
+            row.icon:SetTexture(result.icon)
+            row.icon:SetShown(result.icon ~= nil)
+            row.label:SetText(result.label)
+        end
+    end
+end
+
+local function CancelRuleSearchTimer(popup)
+    if not popup.timer then return end
+    popup.timer:Cancel()
+    popup.timer = nil
+end
+
+local function BuildRuleSearch(page, input)
+    local popup = CreateFrame("Frame", nil, page, "TooltipBorderedFrameTemplate")
+    popup:SetPoint("BOTTOMLEFT", input, "TOPLEFT", 0, 7)
+    popup:SetSize(345, 88)
+    popup:SetFrameLevel(page:GetFrameLevel() + 10)
+    popup:SetClampedToScreen(true)
+    popup:SetBackdropColor(0.08, 0.07, 0.06, 0.98)
+    popup:EnableMouse(true)
+    popup:Hide()
+
+    local close = CreateFrame("Button", nil, popup, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", 1, 1)
+    close:SetScript("OnClick", function() popup:Hide() end)
+    Label(popup, L("Nom ou identifiant", "Name or ID"), 11, -11, 280, "GameFontNormalSmall")
+    local query = CreateFrame("EditBox", nil, popup, "InputBoxTemplate")
+    query:SetPoint("TOPLEFT", 13, -30)
+    query:SetSize(316, 24)
+    query:SetAutoFocus(false)
+    query:SetMaxLetters(90)
+    popup.query = query
+    query:SetScript("OnTextChanged", function(_, userInput)
+        if not userInput or not popup:IsShown() then return end
+        CancelRuleSearchTimer(popup)
+        for _, row in ipairs(popup.rows) do row:SetEnabled(false) end
+        popup.timer = C_Timer.NewTimer(0.15, function()
+            popup.timer = nil
+            UpdateRuleSearch(popup)
+        end)
+    end)
+    query:SetScript("OnEscapePressed", function() popup:Hide() end)
+    query:SetScript("OnEnterPressed", function()
+        CancelRuleSearchTimer(popup)
+        UpdateRuleSearch(popup)
+        if popup.count == 1 then ApplyRuleSearchResult(popup, popup.rows[1].result) end
+    end)
+    popup:SetScript("OnHide", function()
+        CancelRuleSearchTimer(popup)
+        query:ClearFocus()
+    end)
+
+    popup.empty = Label(popup, noRuleSearchResults, 13, -62, 316, "GameFontDisableSmall")
+    popup.rows = {}
+    for index = 1, ruleSearchLimit do
+        local row = CreateFrame("Button", nil, popup)
+        row:SetSize(325, 22)
+        row:SetPoint("TOPLEFT", 10, -56 - (index - 1) * 23)
+        row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(16, 16)
+        row.icon:SetPoint("LEFT", 3, 0)
+        row.label = Label(row, "", 24, -4, 296, "GameFontHighlightSmall")
+        row.label:SetMaxLines(1)
+        row:SetScript("OnClick", function() ApplyRuleSearchResult(popup, row.result) end)
+        row:SetScript("OnEnter", function(owner)
+            if not owner.result or not owner.label:IsTruncated() then return end
+            GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+            GameTooltip:SetText(owner.result.label)
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", HideOwnedTooltip)
+        row:SetScript("OnHide", HideOwnedTooltip)
+        popup.rows[index] = row
+    end
+    return popup
+end
+
 local function BuildRules(frame, page)
     frame.enabled = Checkbox(page, L("Activer les changements automatiques", "Enable automatic equipment switching"),
         -2, 410, function(box)
@@ -956,11 +1066,12 @@ local function BuildRules(frame, page)
     frame.removeRule:SetPoint("TOPLEFT", 368, -243)
     Divider(page, -278)
 
-    frame.ruleEditorTitle = Label(page, "", 12, -290, 445, "GameFontNormal")
+    frame.ruleEditorTitle = Label(page, "", 12, -290, 345, "GameFontNormal")
     frame.kind = Dropdown(page, 206, 11, -310, function(_, menu)
         for _, kind in ipairs(ruleTypes) do
             menu:CreateRadio(kind.label, function(id) return UI.draftType == id end, function(id)
                 if UI.draftType ~= id then
+                    frame.ruleSearchPopup:Hide()
                     UI.draftType = id
                     UI.valueInput:SetText("")
                     UI:RefreshRules()
@@ -986,8 +1097,22 @@ local function BuildRules(frame, page)
     input:SetScript("OnEscapePressed", input.ClearFocus)
     input:SetScript("OnEnterPressed", function() UI:SaveRule() end)
     frame.valueHint = Label(page, "", 19, -352, 210, "GameFontDisableSmall")
+    local popup = BuildRuleSearch(page, input)
+    frame.ruleSearchPopup = popup
+    frame.searchRule = Button(page, L("Rechercher", "Search"), 96, 24, function()
+        if popup:IsShown() then
+            popup:Hide()
+            return
+        end
+        popup.query:SetText(input:GetText())
+        UpdateRuleSearch(popup)
+        popup:Show()
+        popup.query:SetFocus()
+        popup.query:HighlightText()
+    end)
+    frame.searchRule:SetPoint("TOPLEFT", 244, -346)
     frame.cancelEdit = Button(page, L("Nouvelle", "New rule"), 91, 24, function() UI:SelectRule(nil) end)
-    frame.cancelEdit:SetPoint("TOPLEFT", 251, -346)
+    frame.cancelEdit:SetPoint("TOPLEFT", 366, -285)
     frame.saveRule = Button(page, L("Ajouter", "Add rule"), 108, 24, function() UI:SaveRule() end)
     frame.saveRule:SetPoint("TOPLEFT", 349, -346)
 
@@ -1175,7 +1300,10 @@ function UI:Build()
     frame.status:SetPoint("BOTTOMRIGHT", -26, 13)
     frame.status:SetJustifyH("LEFT")
     frame.status:SetMaxLines(1)
-    frame:SetScript("OnHide", function() self.valueInput:ClearFocus() end)
+    frame:SetScript("OnHide", function()
+        frame.ruleSearchPopup:Hide()
+        self.valueInput:ClearFocus()
+    end)
     frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     frame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
     frame:SetScript("OnEvent", function(_, _, itemID, success)

@@ -43,6 +43,13 @@ function WF:IsInCombat()
     return lockdown or unitCombat or false
 end
 
+function WF:CanReadPlayerAuras()
+    if self:IsInCombat() then return false end
+    local check = C_Secrets and C_Secrets.ShouldAurasBeSecret
+    local restricted = check and check()
+    return self:IsReadable(restricted) and restricted ~= true
+end
+
 function WF:GetSet(id)
     if type(id) ~= "number" or not C_EquipmentSet or not C_EquipmentSet.GetEquipmentSetInfo then
         return
@@ -266,20 +273,36 @@ local function MatchForm(value)
     return false
 end
 
-local function MatchAura(value)
-    if value == "" or not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex then return false end
+local function ScanAura(value)
     local spellID = tonumber(value)
+    local incomplete
     for _, filter in ipairs({"HELPFUL", "HARMFUL"}) do
         for index = 1, 255 do
-            local aura = Read(C_UnitAuras.GetAuraDataByIndex("player", index, filter))
-            if type(aura) ~= "table" then break end
-            if (spellID and Read(aura.spellId) == spellID)
-                or (not spellID and MatchesName(Read(aura.name), value)) then
-                return true
+            local aura = C_UnitAuras.GetAuraDataByIndex("player", index, filter)
+            if not WF:IsReadable(aura) then
+                incomplete = true
+            elseif type(aura) == "table" then
+                local field
+                if spellID then field = aura.spellId else field = aura.name end
+                if not WF:IsReadable(field) then
+                    incomplete = true
+                elseif (spellID and field == spellID) or (not spellID and MatchesName(field, value)) then
+                    return true
+                end
+            else
+                break
             end
         end
     end
+    if incomplete then return nil end
     return false
+end
+
+local function MatchAura(value)
+    if value == "" then return false end
+    if not C_UnitAuras or not C_UnitAuras.GetAuraDataByIndex or not WF:CanReadPlayerAuras() then return nil end
+    local ok, matched = pcall(ScanAura, value)
+    if ok then return matched end
 end
 
 local predicates = {
@@ -297,9 +320,16 @@ local function FindRule()
     for index, rule in ipairs(WF.db.rules) do
         if type(rule) == "table" and rule.enabled ~= false then
             local match = predicates[rule.type]
-            if match and match(Normalize(rule.value)) then
-                local set = WF:GetSet(rule.setID)
-                if set then return rule, index, set end
+            if match then
+                local matched = match(Normalize(rule.value))
+                local unknownAura = rule.type == "aura" and matched == nil
+                if matched or unknownAura then
+                    local set = WF:GetSet(rule.setID)
+                    if set then
+                        if unknownAura then return nil, nil, nil, true end
+                        return rule, index, set
+                    end
+                end
             end
         end
     end
@@ -320,13 +350,17 @@ function WF:GetAutomaticRuleStatus()
     local state = {}
     if not self.ready then return state end
 
-    state.rule, state.index, state.set = FindRule()
+    state.rule, state.index, state.set, state.matchUnknown = FindRule()
     if not self.db.enabled then
         state.reason = Local("Règles en pause.", "Rules paused.")
         return state
     end
     if self.manualOverride then
         state.reason = Local("Pause après un changement manuel.", "Paused after a manual change.")
+        return state
+    end
+    if state.matchUnknown and not self.swap and not self:IsInCombat() then
+        state.reason = Local("Changement automatique en attente des données d’aura.", "Automatic switching is waiting for aura data.")
         return state
     end
 
@@ -363,8 +397,9 @@ end
 function WF:Evaluate(force)
     if force then self.reevaluate = true end
     if not self.ready or not self.db.enabled or self:IsInCombat() then return end
+    local rule, _, _, unknownAura = FindRule()
+    if unknownAura then return end
     force, self.reevaluate = self.reevaluate, nil
-    local rule = FindRule()
     local group = ActiveGroup()
     local specSet = self.db.specs[tostring(group)]
     if not self:GetSet(specSet) then specSet = nil end
@@ -487,7 +522,7 @@ local events = {
     "PLAYER_ENTERING_WORLD", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA",
     "ACTIVE_TALENT_GROUP_CHANGED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_SPECIALIZATION_CHANGED",
     "PLAYER_TALENT_UPDATE", "PLAYER_MOUNT_DISPLAY_CHANGED", "UPDATE_SHAPESHIFT_FORM",
-    "UNIT_AURA", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_ALIVE", "PLAYER_UNGHOST",
+    "UNIT_AURA", "ADDON_RESTRICTION_STATE_CHANGED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "PLAYER_ALIVE", "PLAYER_UNGHOST",
     "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_INTERRUPTED",
     "PLAYER_EQUIPMENT_CHANGED", "EQUIPMENT_SETS_CHANGED", "EQUIPMENT_SWAP_FINISHED",
     "BAG_UPDATE_DELAYED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
@@ -526,6 +561,8 @@ frame:SetScript("OnEvent", function(_, event, first, second)
         FinishSwap(WF, Read(first) == true and set)
     elseif event == "UNIT_AURA" then
         if not WF.hasAuraRule or Read(first) ~= "player" then return end
+    elseif event == "ADDON_RESTRICTION_STATE_CHANGED" then
+        if not WF.hasAuraRule then return end
     elseif event == "EQUIPMENT_SETS_CHANGED" and next(WF.db.compareSets) then
         local ids = C_EquipmentSet.GetEquipmentSetIDs()
         for id in pairs(WF.db.compareSets) do

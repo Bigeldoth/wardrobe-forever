@@ -2,6 +2,12 @@ local _, WF = ...
 if WF.locale ~= "ptBR" then return end
 
 WF.translations = {
+    ["Search"] = "Buscar",
+    ["Name or ID"] = "Nome ou ID",
+    ["No matching suggestions."] = "Nenhuma sugestão correspondente.",
+    ["No active form"] = "Sem forma ativa",
+    ["Current auras are unavailable here. Enter an exact name or spell ID."] = "As auras atuais não estão disponíveis aqui. Digite um nome exato ou um ID de feitiço.",
+    ["Automatic switching is waiting for aura data."] = "A troca automática aguarda os dados de aura.",
     ["Getting started"] = "Primeiros passos",
     ["Save and compare your sets"] = "Salve e compare seus conjuntos",
     ["In Sets, save the pieces you wear or open Blizzard’s Equipment Manager."] = "Em Conjuntos, salve as peças que você está usando ou abra o Gerenciador de Equipamentos da Blizzard.",
