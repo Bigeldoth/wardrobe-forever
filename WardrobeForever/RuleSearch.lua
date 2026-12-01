@@ -79,6 +79,9 @@ end
 function Search:GetLabel(kind, rawValue)
     local id = RuleID(rawValue)
     if not id then return end
+    if kind == "instance" and WF.InstanceCatalog then
+        return WF.InstanceCatalog:GetName(id)
+    end
     if kind == "zone" then
         if mapNames[id] == nil then
             local info = MapInfo(id)
@@ -159,6 +162,16 @@ local function ZoneOptions(query)
     return list
 end
 
+local function InstanceOptions()
+    local list = {}
+    if WF.InstanceCatalog then
+        for _, instance in ipairs(WF.InstanceCatalog:GetOptions()) do
+            AddOption(list, instance.name, instance.value, instance.icon)
+        end
+    end
+    return list
+end
+
 local function FormOptions()
     local list = {}
     AddOption(list, noForm, 0)
@@ -213,6 +226,11 @@ local function AuraOptions(query)
         current, restricted = CurrentAuras()
         AppendOptions(list, current)
     end
+    if query ~= "" and WF.AuraCatalog then
+        for _, aura in ipairs(WF.AuraCatalog:GetOptions(query, Fold)) do
+            AddOption(list, aura.name, aura.id or aura.name, aura.icon)
+        end
+    end
     if query ~= "" then
         local id = RuleID(query)
         local name, icon
@@ -234,7 +252,7 @@ local function AuraOptions(query)
     return list, restricted and restrictedAuras or nil
 end
 
-local providers = { zone = ZoneOptions, stance = FormOptions, aura = AuraOptions }
+local providers = { zone = ZoneOptions, instance = InstanceOptions, stance = FormOptions, aura = AuraOptions }
 
 function Search:GetResults(kind, query)
     local provider = providers[kind]

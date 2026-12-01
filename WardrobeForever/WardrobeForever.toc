@@ -22,6 +22,9 @@ Locales\ptBR.lua
 Locales\ruRU.lua
 Locales\zhTW.lua
 Core.lua
+AuraCatalogData.lua
+AuraCatalog.lua
+InstanceCatalog.lua
 RuleSearch.lua
 Bank.lua
 UI.lua

@@ -42,7 +42,7 @@ local ruleTypes = {
     { id = "underwater", label = L("Sous l’eau", "Underwater") },
     { id = "swimming", label = L("En nageant", "Swimming") },
     { id = "zone", label = L("Zone", "Zone"), value = true, required = true, search = true },
-    { id = "instance", label = L("Instance", "Instance"), value = true },
+    { id = "instance", label = L("Instance", "Instance"), value = true, search = true },
     { id = "mounted", label = L("Sur une monture", "Mounted") },
     { id = "pvp", label = L("Champ de bataille / arène", "Battleground / Arena") },
     { id = "stance", label = L("Posture ou forme", "Stance or form"), value = true, search = true },
@@ -51,6 +51,10 @@ local ruleTypes = {
 local ruleTypeByID = {}
 for _, ruleType in ipairs(ruleTypes) do
     ruleTypeByID[ruleType.id] = ruleType
+end
+
+local function CanSearchRule(kind)
+    return WF.RuleSearch ~= nil and ruleTypeByID[kind] and ruleTypeByID[kind].search == true
 end
 
 local function Label(parent, text, x, y, width, font)
@@ -411,9 +415,16 @@ function UI:SelectRule(index)
     self:Refresh()
 end
 
+local function RuleInputText()
+    local popup = UI.frame.ruleSearchPopup
+    local value = UI.valueInput:GetText()
+    if popup and popup.completion and value == popup.completion.name then return popup.searchText end
+    return value
+end
+
 function UI:SaveRule()
     local ruleType = ruleTypeByID[self.draftType]
-    local value = self.valueInput:GetText():match("^%s*(.-)%s*$")
+    local value = RuleInputText():match("^%s*(.-)%s*$")
     if not ruleType or not WF:GetSet(self.draftSet) or (ruleType.required and value == "") then
         return
     end
@@ -546,9 +557,9 @@ function UI:RefreshRules()
 
     local ruleType = ruleTypeByID[self.draftType]
     local draftSet = self.draftSet and WF:GetSet(self.draftSet)
-    local value = self.valueInput:GetText():match("^%s*(.-)%s*$")
+    local value = RuleInputText():match("^%s*(.-)%s*$")
     self.valueInput:SetShown(ruleType and ruleType.value or false)
-    frame.searchRule:SetShown(ruleType and ruleType.search == true and WF.RuleSearch ~= nil or false)
+    frame.searchRule:SetShown(CanSearchRule(self.draftType) or false)
     local editing = self.ruleIndex and rules[self.ruleIndex] ~= nil
     frame.ruleEditorTitle:SetText(editing and L("Modifier la règle", "Edit rule") or L("Nouvelle règle", "New rule"))
     frame.saveRule:SetText(editing and L("Enregistrer", "Save rule") or L("Ajouter", "Add rule"))
@@ -922,6 +933,7 @@ local function ApplyRuleSearchResult(popup, result)
     if not result then return end
     popup:Hide()
     UI.valueInput:SetText(result.value)
+    UI.valueInput:ClearFocus()
 end
 
 local function UpdateRuleSearch(popup, complete)
@@ -931,9 +943,9 @@ local function UpdateRuleSearch(popup, complete)
     popup.empty:SetShown(count == 0)
     if count == 0 then
         popup.empty:SetText(restriction or noRuleSearchResults)
-        popup:SetHeight(math.max(88, 72 + popup.empty:GetStringHeight()))
+        popup:SetHeight(math.max(52, 36 + popup.empty:GetStringHeight()))
     else
-        popup:SetHeight(65 + count * 23)
+        popup:SetHeight(31 + count * 23)
     end
     for index, row in ipairs(popup.rows) do
         local result = results[index]
@@ -965,10 +977,26 @@ local function CancelRuleSearchTimer(popup)
     popup.timer = nil
 end
 
+local function DiscardRuleCompletion(popup)
+    local suggestion = popup.completion
+    popup.completion = nil
+    if suggestion and popup.query:GetText() == suggestion.name then
+        popup.query:SetText(popup.searchText)
+        popup.query:ClearHighlightText()
+        popup.query:SetCursorPosition(#popup.searchText)
+    end
+end
+
+local function OpenRuleSearch(popup)
+    popup.searchText = RuleInputText()
+    UpdateRuleSearch(popup)
+    popup:Show()
+end
+
 local function BuildRuleSearch(page, input)
     local popup = CreateFrame("Frame", nil, page, "TooltipBorderedFrameTemplate")
     popup:SetPoint("BOTTOMLEFT", input, "TOPLEFT", 0, 7)
-    popup:SetSize(345, 88)
+    popup:SetSize(345, 52)
     popup:SetFrameLevel(page:GetFrameLevel() + 10)
     popup:SetClampedToScreen(true)
     popup:SetBackdropColor(0.08, 0.07, 0.06, 0.98)
@@ -981,35 +1009,44 @@ local function BuildRuleSearch(page, input)
     Label(popup, L("Nom ou identifiant", "Name or ID"), 11, -11, 151, "GameFontNormalSmall")
     local hint = Label(popup, L("Tabulation pour compléter", "Tab to complete"), 166, -11, 148, "GameFontDisableSmall")
     hint:SetJustifyH("RIGHT")
-    local query = CreateFrame("EditBox", nil, popup, "InputBoxTemplate")
-    query:SetPoint("TOPLEFT", 13, -30)
-    query:SetSize(316, 24)
-    query:SetAutoFocus(false)
-    query:SetMaxLetters(90)
-    popup.query = query
-    query:SetScript("OnTextChanged", function(box, userInput)
-        if not userInput or not popup:IsShown() then return end
+    popup.query = input
+    input:SetScript("OnEditFocusGained", function()
+        UI.frame.valueHint:Hide()
+        if CanSearchRule(UI.draftType) and not popup:IsShown() then OpenRuleSearch(popup) end
+    end)
+    input:SetScript("OnEditFocusLost", function()
+        DiscardRuleCompletion(popup)
+        popup.deletionKey = nil
+        UI:RefreshRules()
+    end)
+    input:SetScript("OnTextChanged", function(box, userInput)
+        if not userInput or not CanSearchRule(UI.draftType) then
+            UI:RefreshRules()
+            return
+        end
         local suggested = popup.completion
         popup.searchText = box:GetText()
         popup.completion = nil
+        UI:RefreshRules()
+        if not popup:IsShown() then popup:Show() end
         CancelRuleSearchTimer(popup)
         for _, row in ipairs(popup.rows) do row:SetEnabled(false) end
         local removedSuggestion = suggested and popup.searchText == suggested.name:sub(1, suggested.completionStart)
         local complete = not popup.deletionKey and not removedSuggestion
-            and box:GetCursorPosition() == #popup.searchText
         popup.timer = C_Timer.NewTimer(0.15, function()
             popup.timer = nil
             UpdateRuleSearch(popup, complete)
         end)
     end)
-    query:SetScript("OnKeyDown", function(_, key)
+    input:SetScript("OnKeyDown", function(_, key)
         if key == "BACKSPACE" or key == "DELETE" then popup.deletionKey = key end
     end)
-    query:SetScript("OnKeyUp", function(_, key)
+    input:SetScript("OnKeyUp", function(_, key)
         if popup.deletionKey == key then popup.deletionKey = nil end
     end)
-    query:SetScript("OnTabPressed", function(box)
-        if box:IsInIMECompositionMode() or not popup.searchText:find("%S") or tonumber(popup.searchText) then return end
+    input:SetScript("OnTabPressed", function(box)
+        if not popup:IsShown() or box:IsInIMECompositionMode()
+            or not popup.searchText:find("%S") or tonumber(popup.searchText) then return end
         if popup.timer then
             CancelRuleSearchTimer(popup)
             UpdateRuleSearch(popup)
@@ -1022,13 +1059,22 @@ local function BuildRuleSearch(page, input)
         box:SetCursorPosition(#result.name)
         UpdateRuleSearch(popup)
     end)
-    query:SetScript("OnEscapePressed", function() popup:Hide() end)
-    query:SetScript("OnEnterPressed", function(box)
+    input:SetScript("OnEscapePressed", function(box)
+        if popup:IsShown() then popup:Hide() else box:ClearFocus() end
+    end)
+    input:SetScript("OnEnterPressed", function(box)
         if box:IsInIMECompositionMode() then return end
+        if not popup:IsShown() or not popup.searchText:find("%S") then
+            UI:SaveRule()
+            return
+        end
         CancelRuleSearchTimer(popup)
         UpdateRuleSearch(popup)
         local result = popup.rows[1].result
-        if not result then return end
+        if not result then
+            UI:SaveRule()
+            return
+        end
         local id = tonumber(popup.searchText)
         local exactID = id and id == tonumber(result.value)
         if result.ambiguousName and not exactID then return end
@@ -1040,16 +1086,16 @@ local function BuildRuleSearch(page, input)
     end)
     popup:SetScript("OnHide", function()
         CancelRuleSearchTimer(popup)
-        popup.completion, popup.deletionKey = nil, nil
-        query:ClearFocus()
+        DiscardRuleCompletion(popup)
+        popup.deletionKey = nil
     end)
 
-    popup.empty = Label(popup, noRuleSearchResults, 13, -62, 316, "GameFontDisableSmall")
+    popup.empty = Label(popup, noRuleSearchResults, 13, -28, 316, "GameFontDisableSmall")
     popup.rows = {}
     for index = 1, ruleSearchLimit do
         local row = CreateFrame("Button", nil, popup)
         row:SetSize(325, 22)
-        row:SetPoint("TOPLEFT", 10, -56 - (index - 1) * 23)
+        row:SetPoint("TOPLEFT", 10, -22 - (index - 1) * 23)
         row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
         row.icon = row:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(16, 16)
@@ -1141,11 +1187,6 @@ local function BuildRules(frame, page)
     input:SetPoint("TOPLEFT", 16, -346)
     input:SetAutoFocus(false)
     input:SetMaxLetters(90)
-    input:SetScript("OnTextChanged", function() UI:RefreshRules() end)
-    input:SetScript("OnEditFocusGained", function() frame.valueHint:Hide() end)
-    input:SetScript("OnEditFocusLost", function() UI:RefreshRules() end)
-    input:SetScript("OnEscapePressed", input.ClearFocus)
-    input:SetScript("OnEnterPressed", function() UI:SaveRule() end)
     frame.valueHint = Label(page, "", 19, -352, 210, "GameFontDisableSmall")
     local popup = BuildRuleSearch(page, input)
     frame.ruleSearchPopup = popup
@@ -1154,12 +1195,9 @@ local function BuildRules(frame, page)
             popup:Hide()
             return
         end
-        popup.searchText = input:GetText()
-        popup.query:SetText(popup.searchText)
-        UpdateRuleSearch(popup)
-        popup:Show()
-        popup.query:SetFocus()
-        popup.query:HighlightText()
+        OpenRuleSearch(popup)
+        input:SetFocus()
+        input:HighlightText()
     end)
     frame.searchRule:SetPoint("TOPLEFT", 244, -346)
     frame.cancelEdit = Button(page, L("Nouvelle", "New rule"), 91, 24, function() UI:SelectRule(nil) end)
