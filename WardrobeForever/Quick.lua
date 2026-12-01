@@ -48,7 +48,9 @@ local function HideItemTooltip(owner)
 end
 
 local function SetSlotTooltip(button, slot, showControls)
+    button.wardrobeSuppressComparison = true
     button.UpdateTooltip = function(owner)
+        GameTooltip_SuppressAutomaticCompareItem(GameTooltip)
         if not Read(GameTooltip:SetInventoryItem("player", slot)) then
             GameTooltip:SetOwner(owner, "ANCHOR_TOP")
             GameTooltip:SetText(SlotName(slot))

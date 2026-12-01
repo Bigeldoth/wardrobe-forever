@@ -772,6 +772,10 @@ local function AddComparison(tooltip, data, members)
     end
     local owner = Read(tooltip:GetOwner())
     if owner and owner.wardrobeSetPreview then return end
+    if owner and owner.wardrobeSuppressComparison then
+        SourceCleared(tooltip)
+        return
+    end
     if not hookedSources[tooltip] then
         tooltip:HookScript("OnHide", SourceHidden)
         tooltip:HookScript("OnTooltipCleared", SourceCleared)
