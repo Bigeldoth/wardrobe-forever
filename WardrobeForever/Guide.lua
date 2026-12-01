@@ -134,23 +134,25 @@ end
 local function Animate(demo, delta)
     demo.elapsed = demo.elapsed + delta
     local time = demo.elapsed
-    local seconds = rotationDelay * math.max(0, math.min(1, (time - 0.8) / 3.2))
+    local timerStarts, timerEnds = 0.8, 4
+    local checkEnds, moveStarts, moveEnds = 5.2, 5.65, 6.4
+    local seconds = rotationDelay * math.max(0, math.min(1, (time - timerStarts) / (timerEnds - timerStarts)))
     demo.timer:SetValue(seconds)
     local wholeSeconds = math.floor(seconds)
     if demo.seconds ~= wholeSeconds then
         demo.seconds = wholeSeconds
         demo.timerText:SetText(timeFormat:format(wholeSeconds, rotationDelay))
     end
-    if time < 0.8 then
+    if time < timerStarts then
         SetDemoStage(demo, 1)
-    elseif time < 4 then
+    elseif time < timerEnds then
         SetDemoStage(demo, 2)
-    elseif time < 5.2 then
+    elseif time < checkEnds then
         SetDemoStage(demo, 3)
-    elseif time < 6.4 then
+    elseif time < moveEnds then
         SetDemoStage(demo, 4)
-        if time > 5.65 then
-            local progress = (time - 5.65) / 0.75
+        if time > moveStarts then
+            local progress = (time - moveStarts) / (moveEnds - moveStarts)
             local size = 29 + 11 * progress
             demo.movingIcon:ClearAllPoints()
             demo.movingIcon:SetPoint("TOPLEFT", 233 - 220 * progress, -108 + 46 * progress)
@@ -245,7 +247,7 @@ local function Build()
         build(page)
     end
 
-    Button(frame, L("Fermer le guide", "Close guide"), 132, 24, 15, "BOTTOMLEFT", function() frame:Hide() end)
+    Button(frame, L("Fermer le guide", "Close guide"), 164, 24, 15, "BOTTOMLEFT", function() frame:Hide() end)
     frame.previous = Button(frame, L("Précédent", "Previous"), 104, -126, 15, "BOTTOMRIGHT", function()
         DisplayPage(frame, frame.page - 1)
     end)
@@ -283,6 +285,7 @@ function Guide:OnLogin()
             return
         end
         listener:UnregisterAllEvents()
+        listener:SetScript("OnEvent", nil)
         self.loginListener = nil
         if not WF.db.guideSeen and not (self.frame and self.frame:IsShown()) then self:Show() end
     end
