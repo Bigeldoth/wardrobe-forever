@@ -7,7 +7,6 @@ local width = 512
 local pageCount = 3
 local rotationPage = 3
 local rotationDelay = WF.Quick.rotationDelay
-local barTexture = "Interface\\AddOns\\WardrobeForever\\Media\\EquipmentBar"
 local demoItems = {
     { name = L("Bijou A", "Trinket A"), texture = "Interface\\Icons\\INV_Jewelry_Talisman_01" },
     { name = L("Bijou B", "Trinket B"), texture = "Interface\\Icons\\INV_Jewelry_Talisman_02" },
@@ -93,14 +92,13 @@ end
 
 local function BuildBarPage(page)
     Label(page, L("Barre d’équipement", "Equipment bar"), 0, 0, width, "GameFontNormalLarge")
-    local bar = page:CreateTexture(nil, "ARTWORK")
-    bar:SetSize(384, 96)
+    local bar = WF.Quick:CreatePreview(page)
     bar:SetPoint("TOP", 0, -38)
-    bar:SetTexture(barTexture)
     Label(page, L("Active la barre dans Options → Barre d’équipement.",
         "Turn on the bar in Options → Equipment bar."), 0, -151, width)
-    Label(page, L("Clique sur un emplacement pour trouver les objets compatibles dans tes sacs. Déplace la barre avec Maj + glisser sur l’icône Wardrobe.",
-        "Click a slot to find compatible items in your bags. Shift-drag the Wardrobe icon to move the bar."), 0, -199, width)
+    Label(page, L("Fais un clic droit sur un emplacement pour trouver les objets compatibles dans tes sacs. Déplace la barre avec Maj + glisser sur l’icône Wardrobe.",
+        "Right-click a slot to find compatible items in your bags. Shift-drag the Wardrobe icon to move the bar."), 0, -199, width)
+    Label(page, L("Clic gauche pour utiliser l’objet équipé.", "Left-click to use the equipped item."), 0, -176, width)
     Label(page, L("Choisis Bijou 1 ou Bijou 2, ouvre Rotation des bijoux et ajoute les bijoux activables par ordre de priorité.",
         "Choose Trinket 1 or Trinket 2, open Trinket rotation, and add usable trinkets in priority order."), 0, -250, width)
 end

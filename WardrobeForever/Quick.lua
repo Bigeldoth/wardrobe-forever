@@ -18,6 +18,7 @@ local slots = {
 }
 
 local QUESTION_MARK = 134400
+local PREVIEW_SLOTS = { 13, 14, 16, 17 }
 local INTERVAL = 1
 local ROTATION_DELAY = 30
 Quick.rotationDelay = ROTATION_DELAY
@@ -34,6 +35,47 @@ end
 
 local function ItemLink(slot)
     return Read(GetInventoryItemLink("player", slot))
+end
+
+local function UpdateSlotIcon(button, slot)
+    local texture = GetInventoryItemTexture("player", slot)
+    if not WF:IsReadable(texture) then return end
+    button.icon:SetTexture(texture or button.emptyIcon)
+end
+
+local function HideItemTooltip(owner)
+    if GameTooltip:IsOwned(owner) then GameTooltip:Hide() end
+end
+
+local function SetSlotTooltip(button, slot, showControls)
+    button.UpdateTooltip = function(owner)
+        if not Read(GameTooltip:SetInventoryItem("player", slot)) then
+            GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+            GameTooltip:SetText(SlotName(slot))
+        end
+        if showControls then
+            local link = ItemLink(slot)
+            if link and C_Item.GetItemSpell and Read(C_Item.GetItemSpell(link)) then
+                GameTooltip_AddNormalLine(GameTooltip, T("Clic gauche pour utiliser l’objet équipé.",
+                    "Left-click to use the equipped item."), true)
+            end
+            GameTooltip_AddNormalLine(GameTooltip, T("Clic droit pour remplacer l’objet ou configurer cet emplacement.",
+                "Right-click to replace the item or configure this slot."), true)
+        end
+        GameTooltip:Show()
+    end
+    button:SetScript("OnEnter", function(owner)
+        GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+        owner:UpdateTooltip()
+    end)
+    button:SetScript("OnLeave", HideItemTooltip)
+    button:SetScript("OnHide", HideItemTooltip)
+end
+
+local function SetEmptyIcon(button, slot)
+    local _, texture = C_PaperDollInfo.GetInventorySlotInfoForInvSlot(slot)
+    button.emptyIcon = Read(texture) or QUESTION_MARK
+    button.icon:SetTexture(button.emptyIcon)
 end
 
 local function Blocked()
@@ -241,8 +283,8 @@ local function OpenBarMenu(button)
     end)
 end
 
-local function CreateIconButton(parent)
-    local button = CreateFrame("Button", nil, parent)
+local function CreateIconButton(parent, template)
+    local button = CreateFrame("Button", nil, parent, template)
     button:SetSize(34, 34)
     button.icon = button:CreateTexture(nil, "ARTWORK")
     button.icon:SetPoint("TOPLEFT", 3, -3)
@@ -255,8 +297,64 @@ local function CreateIconButton(parent)
     normal:SetPoint("CENTER")
     button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    button:SetScript("OnLeave", function() GameTooltip:Hide() end)
     return button
+end
+
+local function CreateSlotButton(parent, slot)
+    local button = CreateIconButton(parent, "SecureActionButtonTemplate")
+    button:SetAttribute("useOnKeyDown", false)
+    button:SetAttribute("*type1", "macro")
+    button:SetAttribute("*macrotext1", ("/use %d"):format(slot))
+    button:SetScript("PostClick", function(owner, mouseButton)
+        if mouseButton == "RightButton" then
+            HideItemTooltip(owner)
+            OpenSlotMenu(owner, slot)
+        end
+    end)
+    SetEmptyIcon(button, slot)
+    SetSlotTooltip(button, slot, true)
+    return button
+end
+
+function Quick:CreatePreview(parent)
+    local preview = CreateFrame("Frame", nil, parent)
+    preview:SetSize(384, 96)
+    local art = preview:CreateTexture(nil, "BACKGROUND")
+    art:SetAllPoints()
+    art:SetTexture("Interface\\AddOns\\WardrobeForever\\Media\\EquipmentBar")
+
+    local icons = {}
+    for index, slot in ipairs(PREVIEW_SLOTS) do
+        local cell = CreateFrame("Frame", nil, preview)
+        cell:SetSize(48, 48)
+        cell:SetPoint("TOPLEFT", 97 + (index - 1) * 72, -25)
+        cell:EnableMouse(true)
+        cell.icon = cell:CreateTexture(nil, "ARTWORK")
+        cell.icon:SetAllPoints()
+        cell.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        SetEmptyIcon(cell, slot)
+        SetSlotTooltip(cell, slot, false)
+        icons[slot] = cell
+    end
+    preview:SetScript("OnShow", function()
+        for slot, icon in pairs(icons) do UpdateSlotIcon(icon, slot) end
+    end)
+    preview:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+    preview:SetScript("OnEvent", function(owner, _, slot)
+        if not WF:IsReadable(slot) then return end
+        local icon = icons[slot]
+        if icon and owner:IsVisible() then UpdateSlotIcon(icon, slot) end
+    end)
+    return preview
+end
+
+local function SaveBarPosition(bar)
+    bar.moving = nil
+    bar.stopMoving = nil
+    bar:StopMovingOrSizing()
+    local point, _, relativePoint, x, y = bar:GetPoint()
+    local db = WF.db.quick
+    db.point, db.relativePoint, db.x, db.y = point, relativePoint, x, y
 end
 
 local function BuildBar()
@@ -273,18 +371,21 @@ local function BuildBar()
     main.icon:SetTexCoord(0, 1, 0, 1)
     main:RegisterForDrag("LeftButton")
     main:SetScript("OnDragStart", function()
-        if not IsShiftKeyDown() then return end
+        if not IsShiftKeyDown() or WF:IsInCombat() then return end
         bar.moving = true
         bar:StartMoving()
     end)
     main:SetScript("OnDragStop", function()
         if not bar.moving then return end
-        bar.moving = nil
-        bar:StopMovingOrSizing()
-        local point, _, relativePoint, x, y = bar:GetPoint()
-        db.point, db.relativePoint, db.x, db.y = point, relativePoint, x, y
+        if WF:IsInCombat() then
+            bar.stopMoving = true
+        else
+            SaveBarPosition(bar)
+        end
     end)
     main:SetScript("OnClick", OpenBarMenu)
+    main:SetScript("OnLeave", HideItemTooltip)
+    main:SetScript("OnHide", HideItemTooltip)
     main:SetScript("OnEnter", function()
         GameTooltip:SetOwner(main, "ANCHOR_TOP")
         GameTooltip:SetText("Wardrobe Forever")
@@ -296,42 +397,50 @@ local function BuildBar()
 end
 
 function Quick:Refresh()
-    if not self.bar then return end
-    if not WF.db.quick.shown then self.bar:Hide(); return end
-    self.bar:Show()
-    if WF:IsInCombat() then return end
+    local db = WF.db and WF.db.quick
+    if not db then return end
+    local bar = self.bar
+    if WF:IsInCombat() then
+        if bar and bar:IsShown() then
+            for slot, button in pairs(bar.buttons) do
+                if button:IsShown() then UpdateSlotIcon(button, slot) end
+            end
+        end
+        return
+    end
+    if bar and bar.stopMoving then SaveBarPosition(bar) end
+    if not db.shown then
+        if bar then bar:Hide() end
+        return
+    end
+    if not bar then
+        bar = BuildBar()
+        self.bar = bar
+    end
+    bar:Show()
     local count = 1
     for index = 1, #slots do
-        local button = self.bar.buttons[index]
-        if WF.db.quick.slots[index] then
+        local button = bar.buttons[index]
+        if db.slots[index] then
             if not button then
-                local slot = index
-                button = CreateIconButton(self.bar)
-                button:SetScript("OnClick", function(owner) OpenSlotMenu(owner, slot) end)
-                button:SetScript("OnEnter", function(owner)
-                    GameTooltip:SetOwner(owner, "ANCHOR_TOP")
-                    local link = ItemLink(slot)
-                    if link then GameTooltip:SetHyperlink(link) else GameTooltip:SetText(SlotName(slot)) end
-                    GameTooltip:Show()
-                end)
-                self.bar.buttons[index] = button
+                button = CreateSlotButton(bar, index)
+                bar.buttons[index] = button
             end
             button:ClearAllPoints()
-            button:SetPoint("LEFT", self.bar, "LEFT", 36 * count, 0)
-            button.icon:SetTexture(Read(GetInventoryItemTexture("player", index)) or QUESTION_MARK)
+            button:SetPoint("LEFT", bar, "LEFT", 36 * count, 0)
+            UpdateSlotIcon(button, index)
             button:Show()
             count = count + 1
         elseif button then
             button:Hide()
         end
     end
-    self.bar:SetWidth(36 * count - 2)
+    bar:SetWidth(36 * count - 2)
 end
 
 function Quick:SetShown(shown)
     local db = WF.db.quick
     db.shown = shown == true
-    if db.shown and not self.bar then self.bar = BuildBar() end
     WF:Refresh()
 end
 
@@ -361,7 +470,6 @@ function Quick:OnLogin()
     if type(db.slots) ~= "table" then db.slots = {[13] = true, [14] = true, [16] = true, [17] = true} end
     if type(db.rotation) ~= "table" then db.rotation = {} end
     self.seen = {}
-    if db.shown then self.bar = BuildBar() end
     UpdateTicker()
     self:Refresh()
 end

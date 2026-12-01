@@ -1,60 +1,66 @@
 # Wardrobe Forever
 
-Addon pour World of Warcraft: Forever, interface **16001**. Les ensembles sont créés et modifiés dans le gestionnaire Blizzard. Wardrobe Forever ajoute les transferts de banque, les règles de changement et une barre d’accès rapide. Les réglages sont propres à chaque personnage.
+Wardrobe Forever is an addon for World of Warcraft: Forever, interface **16001**. It works with Blizzard’s Equipment Manager and adds personal bank transfers, automatic equipment rules, and a quick equipment bar. Settings are saved per character.
 
-L’interface suit la langue du client WoW. Le français, l’anglais, l’allemand, l’espagnol, le portugais du Brésil, le russe, le coréen et le chinois traditionnel sont disponibles. Les autres langues utilisent l’anglais.
+The interface follows your WoW client language. It supports English, French, German, Spanish, Brazilian Portuguese, Russian, Korean, and Traditional Chinese. Other languages use English.
 
 ## Installation
 
-Télécharge le projet avec **Code → Download ZIP** sur GitHub. Décompresse l’archive, puis copie son dossier `WardrobeForever` dans `_forever_/Interface/AddOns/`. Relance WoW et active **Wardrobe Forever** dans la liste des addons.
+On GitHub, choose **Code → Download ZIP**. Extract the archive and copy its `WardrobeForever` folder into `_forever_/Interface/AddOns/`. Restart WoW and enable **Wardrobe Forever** in the addon list.
 
-Le guide s’ouvre au premier lancement de l’addon sur chaque personnage. Retrouve-le ensuite dans **Options → Ouvrir le guide de démarrage**.
+The guide opens the first time the addon runs on each character. You can reopen it from **Options → Open the quick-start guide**.
 
-## Premier essai
+## Getting started
 
-1. Lance WoW Forever et vérifie que **Wardrobe Forever** est activé dans la liste des addons.
-2. Ouvre `/wf`. Dans **Ensembles**, clique sur **Nouveau**, donne un nom à l’ensemble et coche les pièces actuellement équipées à y inclure. Pour un ensemble **Plongée**, coche seulement la pièce à changer. Tu peux aussi gérer tes ensembles dans le gestionnaire Blizzard.
-3. Clique sur l’icône **Wardrobe Forever** dans la rangée du haut de la fenêtre du personnage ou tape `/wf`. Dans **Règles**, associe **Combat** à la spécialisation principale et ajoute une règle **Sous l’eau** pour **Plongée**.
-4. Plonge hors combat puis remonte à la surface. Le set **Plongée** doit s’appliquer à l’immersion et **Combat** au retour. Si deux règles s’appliquent, la première règle active dans la liste l’emporte.
-5. Ouvre la banque personnelle et clique sur l’icône **Wardrobe Forever** au-dessus des onglets de banque. Choisis un set dans le panneau, puis clique sur **Déposer** ou **Retirer**. Le panneau affiche la progression, le résultat et la raison lorsqu’une action est indisponible. Par défaut, le dépôt prend uniquement les pièces dans tes sacs. Dans **Options → Banque**, tu peux autoriser le dépôt des pièces portées, qui reste soumis à confirmation. Les pièces partagées entre ensembles suivent le déplacement de la pièce réelle.
+1. Launch WoW Forever and make sure **Wardrobe Forever** is enabled in the addon list.
+2. Type `/wf` and choose **Sets → New**. Name your set **Combat** and select the equipped pieces you want to save. Create a second set named **Diving** with just the equipment you want to swap underwater. You can also manage these sets in Blizzard’s Equipment Manager.
+3. In **Rules**, assign **Combat** to your primary specialization and add an **Underwater** rule for **Diving**. You can reopen the addon from its icon in the top row of the character window or by typing `/wf`.
+4. Go underwater out of combat, then resurface. **Diving** should equip underwater and **Combat** should return when you resurface. When multiple rules match, the first enabled rule in the list wins.
+5. Open your personal bank and click the **Wardrobe Forever** icon above the bank tabs. Select a set and choose **Deposit** or **Withdraw**. The panel shows progress, results, and why an action is unavailable. Deposits move items from your bags by default. **Options → Bank** lets you include equipped items, which require confirmation before they are unequipped. If multiple sets share the same item, all of them reflect its new location.
 
-## Fiche des ensembles
+## Equipment sets
 
-Dans **Ensembles**, clique sur un nom à gauche pour afficher sa fiche et survole une pièce pour lire son infobulle. **Équiper** applique l’ensemble sélectionné. Les pièces mémorisées restent consultables après fermeture de la banque. Si le lien exact n’est pas connu, la fiche indique **Version de base** lorsque les données génériques de l’objet sont disponibles.
+In **Sets**, click a name on the left to view its details. Hover over a piece to read its tooltip or select **Equip** to wear the selected set. You can still inspect cached bank items after closing the bank. If the exact item link is unavailable, the set shows **Base item** when generic item data is available.
 
-Pour un ensemble partiel, utilise **Nouveau**, saisis ton nom, puis coche uniquement les pièces à enregistrer. Équiper cet ensemble laisse les emplacements ignorés tels quels. L’ensemble est disponible dans les règles et le gestionnaire Blizzard.
+To create a partial set, select **New**, name it, and select only the pieces you want to save. Equipping the set leaves the other slots as they are. Partial sets work in rules and in Blizzard’s Equipment Manager.
 
-## Règles et accès rapide
+## Automatic rules
 
-| Condition | Valeur |
+| Condition | Value |
 |---|---|
-| Sous l’eau, En nageant, Sur une monture, Champ de bataille / arène | Aucun paramètre |
-| Zone | Nom affiché de la zone ou sous-zone, ou ID de carte |
-| Instance | Vide pour toute instance, ou nom, ID, `donjon`, `raid` ou `champ de bataille` |
-| Posture ou forme | Vide pour toute forme, `0` pour aucune, indice de la forme ou ID du sort |
-| Aura | Nom affiché ou ID du sort |
+| Underwater, Swimming, Mounted, Battleground / Arena | No value needed |
+| Zone | Displayed zone or subzone name, or map ID |
+| Instance | Leave blank for any instance, or enter its name, ID, `dungeon`, `raid`, or `battleground` |
+| Stance or form | Leave blank for any active form, or enter `0` for no form, a form index, or a spell ID |
+| Active aura | Displayed name or spell ID |
 
-À la sortie d’une règle, l’addon applique le set de spécialisation configuré ou restaure l’ensemble natif porté à l’entrée. Ce deuxième cas suppose que la tenue précédente corresponde à un ensemble enregistré. Un choix manuel effectué depuis Wardrobe prend la main jusqu’à la prochaine transition de règle ou de spécialisation. L’onglet **Règles** indique quelle règle correspond à la situation, si elle est appliquée et ce qui retarde un changement.
+When a rule stops matching, Wardrobe equips the set assigned to the current specialization or restores the previously worn set if it was saved in Blizzard’s Equipment Manager. A manual selection in Wardrobe takes priority until the next rule or specialization change. The **Rules** tab shows which rule matches, whether it has been applied, and what is delaying a swap.
 
-- Active la barre dans **Options → Barre d’équipement** ou avec `/wf bar`. Déplace-la avec **Maj + glisser** sur son premier bouton. Ce bouton propose les ensembles et le choix des emplacements. Les boutons d’équipement ouvrent la liste des pièces compatibles dans les sacs et signalent lorsque le combat bloque les remplacements.
-- Les boutons **Bijou 1** et **Bijou 2** proposent une rotation facultative. Ajoute les bijoux activables dans l’ordre souhaité. Hors combat, à partir de 30 secondes après l’utilisation détectée du bijou porté, Wardrobe équipe le premier bijou prêt de la liste qui se trouve dans tes sacs. Le menu **Rotation des bijoux** contient aussi une démonstration animée.
-- `/wf equip Nom de l’ensemble` s’utilise dans une macro. `/wf bank` dépose l’ensemble sélectionné et `/wf bags` le retire. `/wf auto off` suspend les règles, `/wf auto on` les réactive et `/wf apply` les réévalue. `/wf status` affiche la version et l’état courant.
-- Les raccourcis **Wardrobe Forever** se configurent dans les raccourcis clavier de WoW.
+## Quick equipment bar
 
-![Barre Wardrobe Forever avec les boutons des ensembles, des bijoux et des armes](EquipmentBar.png)
+Enable the bar in **Options → Equipment bar** or with `/wf bar`. Click the Wardrobe icon for sets and visible slots. Hold **Shift** and drag the icon to move the bar.
 
-## Comparaison des objets
+The guide’s bar preview shows your equipped items in the default slots.
 
-Dans `/wf`, ouvre **Options** et coche **Comparer les objets aux ensembles**, puis coche les ensembles souhaités dans **Ensembles à comparer**. L’aperçu à droite réagit à ces choix et au réglage de surbrillance. Survole une pièce d’équipement pour voir les pièces correspondantes et les écarts de statistiques dans les infobulles latérales. Si l’espace manque, le nombre de comparaisons masquées s’affiche. Les pièces déjà portées sont masquées. Les choix sont conservés si tu désactives la comparaison.
+- Each slot displays the equipped item’s icon. Hover over it to see the native WoW tooltip.
+- Left-click a slot to use its equipped item when WoW allows it.
+- Right-click a slot to configure it or equip a compatible replacement from your bags. The menu indicates when combat prevents replacements.
+- **Trinket 1** and **Trinket 2** each have an optional rotation. In **Trinket rotation**, add usable trinkets in priority order. Starting 30 seconds after detecting use of the equipped trinket, Wardrobe can replace it out of combat with the first ready trinket on the list that is in your bags. The rotation menu also includes an animated demonstration.
 
-Ouvre ta banque personnelle pour que Wardrobe Forever mémorise les pièces d’ensemble qui s’y trouvent. Banque fermée, l’infobulle utilise le lien exact de la dernière lecture disponible, avec ses enchantements, et l’indique à côté de la pièce.
+![Wardrobe Forever equipment bar with buttons for sets, trinkets, and weapons](EquipmentBar.png)
 
-Le bouton **Wardrobe Forever** de la minicarte ouvre le même panneau. Fais-le glisser avec le bouton gauche pour le déplacer le long du bord. Sa position est mémorisée pour ce personnage. L’onglet **Options** permet de masquer le bouton. Tu peux toujours rouvrir le panneau avec `/wf`.
+## Item comparisons
 
-## Tester chaque version
+Type `/wf`, open **Options**, and enable **Compare items with sets**. Select the sets under **Sets to compare**. The preview on the right reflects your comparison and highlight settings. Hover over a piece of equipment to see corresponding items and stat differences in side tooltips. If space is limited, a counter shows how many comparisons are hidden. Equipped pieces are hidden from set comparisons. Wardrobe remembers your selected sets when comparisons are disabled.
 
-Une jonction Windows dans le dossier `_forever_/Interface/AddOns/WardrobeForever` pointe directement vers le dossier `WardrobeForever` de ce projet. Fais `/reload` après une modification d’un fichier Lua existant. Pour le premier chargement ou après un changement du manifeste ou des raccourcis XML, ferme et relance WoW.
+Open your personal bank to let Wardrobe remember set items stored there. After the bank closes, tooltips use the last exact item link Wardrobe saw, including its enchantments, and label it accordingly.
 
-Pour recréer la jonction sur ce PC depuis PowerShell, exécute `.\Installer-Test.ps1` à la racine du projet. Si le jeu est installé ailleurs, passe le chemin de son dossier `_forever_` avec `-ForeverPath`.
+The **Wardrobe Forever** minimap button opens the same panel. Drag it along the edge of the minimap to reposition it for the current character. You can hide it in **Options** and reopen the panel with `/wf`.
 
-Cette version couvre les usages principaux repérés dans ItemRack. La limite de sets est celle du gestionnaire Blizzard. Les scripts Lua personnalisés, les files de rotation générales et les échanges d’armes en combat sont hors périmètre. Le [dossier de recherche](RECHERCHE.md) recense les addons comparés et les retours de joueurs.
+## Commands and key bindings
+
+- Use `/wf equip Set Name` in a macro to equip a named set.
+- `/wf bank` deposits items from the selected set. `/wf bags` withdraws them.
+- `/wf auto off` pauses automatic rules. `/wf auto on` resumes them. `/wf apply` reevaluates them immediately.
+- `/wf status` shows the version and current status.
+- Configure **Wardrobe Forever** key bindings in WoW’s key binding settings.
