@@ -2,6 +2,7 @@ local _, WF = ...
 if WF.locale ~= "esES" then return end
 
 WF.translations = {
+    ["Tab to complete"] = "Tab para completar",
     ["Search"] = "Buscar",
     ["Name or ID"] = "Nombre o ID",
     ["No matching suggestions."] = "No hay sugerencias que coincidan.",

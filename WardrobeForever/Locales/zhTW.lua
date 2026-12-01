@@ -2,6 +2,7 @@ local _, WF = ...
 if WF.locale ~= "zhTW" then return end
 
 WF.translations = {
+    ["Tab to complete"] = "按 Tab 自動完成",
     ["Search"] = "搜尋",
     ["Name or ID"] = "名稱或 ID",
     ["No matching suggestions."] = "沒有符合的建議。",

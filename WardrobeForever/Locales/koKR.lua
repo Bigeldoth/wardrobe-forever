@@ -2,6 +2,7 @@ local _, WF = ...
 if WF.locale ~= "koKR" then return end
 
 WF.translations = {
+    ["Tab to complete"] = "Tab 키로 자동 완성",
     ["Search"] = "검색",
     ["Name or ID"] = "이름 또는 ID",
     ["No matching suggestions."] = "일치하는 제안이 없습니다.",

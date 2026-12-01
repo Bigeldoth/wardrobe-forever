@@ -2,6 +2,7 @@ local _, WF = ...
 if WF.locale ~= "ruRU" then return end
 
 WF.translations = {
+    ["Tab to complete"] = "Tab для автодополнения",
     ["Search"] = "Поиск",
     ["Name or ID"] = "Название или ID",
     ["No matching suggestions."] = "Совпадений нет.",

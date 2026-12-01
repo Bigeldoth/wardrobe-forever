@@ -2,6 +2,7 @@ local _, WF = ...
 if WF.locale ~= "deDE" then return end
 
 WF.translations = {
+    ["Tab to complete"] = "Tab zum Vervollständigen",
     ["Search"] = "Suchen",
     ["Name or ID"] = "Name oder ID",
     ["No matching suggestions."] = "Keine passenden Vorschläge.",

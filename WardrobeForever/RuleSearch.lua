@@ -9,6 +9,7 @@ local noForm = L("Aucune forme active", "No active form")
 local restrictedAuras = L("Les auras ne sont pas accessibles ici. Saisis un nom exact ou un ID de sort.",
     "Current auras are unavailable here. Enter an exact name or spell ID.")
 local utf8Character = "[\194-\244][\128-\191]*"
+local utf8Bounds = "()[\1-\127\194-\244][\128-\191]*()"
 local foldedCharacters = { ["’"] = "'" }
 local mapCatalogs, mapRoots, mapNames, spellNames = {}, {}, {}, {}
 
@@ -33,6 +34,19 @@ end
 
 local function Fold(value)
     return (value:lower():gsub(utf8Character, foldedCharacters):match("^%s*(.-)%s*$"))
+end
+
+local function CompletionStart(name, key)
+    local foldedLength = 0
+    for first, following in name:gmatch(utf8Bounds) do
+        local character = name:sub(first, following - 1)
+        foldedLength = foldedLength + #(foldedCharacters[character] or character)
+        if foldedLength >= #key then
+            -- A partial ligature match cannot be highlighted at a whole-character boundary.
+            if foldedLength == #key and following <= #name then return following - 1 end
+            return nil
+        end
+    end
 end
 
 local function RuleID(value)
@@ -225,10 +239,12 @@ local providers = { zone = ZoneOptions, stance = FormOptions, aura = AuraOptions
 function Search:GetResults(kind, query)
     local provider = providers[kind]
     if not provider then return {} end
-    query = type(query) == "string" and query:match("^%s*(.-)%s*$") or ""
+    local rawQuery = type(query) == "string" and query or ""
+    query = rawQuery:match("^%s*(.-)%s*$")
     local key = Fold(query)
+    local offerCompletion = query ~= "" and rawQuery == query and not tonumber(query)
     local options, note = provider(query)
-    local ranks, counts = { {}, {}, {} }, {}
+    local ranks, firstValueByName, ambiguousNames = { {}, {}, {} }, {}, {}
     for _, option in ipairs(options) do
         local rank
         if key == "" or option.key == key or option.value == key then
@@ -240,20 +256,28 @@ function Search:GetResults(kind, query)
         if rank then
             local bucket = ranks[rank]
             bucket[#bucket + 1] = option
-            counts[option.key] = (counts[option.key] or 0) + 1
+            local previousValue = firstValueByName[option.key]
+            if previousValue and previousValue ~= option.value then
+                ambiguousNames[option.key] = true
+            end
+            firstValueByName[option.key] = previousValue or option.value
         end
     end
 
     local matches, seen = {}, {}
-    for _, bucket in ipairs(ranks) do
+    for rank, bucket in ipairs(ranks) do
         for _, option in ipairs(bucket) do
             if not seen[option.value] then
                 seen[option.value] = true
                 local label = option.label
-                if counts[option.key] > 1 and tonumber(option.value) then
+                if ambiguousNames[option.key] and tonumber(option.value) then
                     label = label .. " · " .. option.value
                 end
-                matches[#matches + 1] = { label = label, value = option.value, icon = option.icon }
+                matches[#matches + 1] = {
+                    label = label, name = option.label, value = option.value, icon = option.icon,
+                    ambiguousName = ambiguousNames[option.key],
+                    completionStart = offerCompletion and rank == 2 and CompletionStart(option.label, key) or nil,
+                }
                 if #matches == maxResults then return matches, note end
             end
         end

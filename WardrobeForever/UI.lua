@@ -924,8 +924,8 @@ local function ApplyRuleSearchResult(popup, result)
     UI.valueInput:SetText(result.value)
 end
 
-local function UpdateRuleSearch(popup)
-    local results, restriction = WF.RuleSearch:GetResults(UI.draftType, popup.query:GetText())
+local function UpdateRuleSearch(popup, complete)
+    local results, restriction = WF.RuleSearch:GetResults(UI.draftType, popup.searchText)
     local count = math.min(#results, ruleSearchLimit)
     popup.count = count
     popup.empty:SetShown(count == 0)
@@ -945,6 +945,17 @@ local function UpdateRuleSearch(popup)
             row.icon:SetShown(result.icon ~= nil)
             row.label:SetText(result.label)
         end
+    end
+
+    local result = results[1]
+    local query = popup.query
+    if complete and result and result.completionStart
+        and query:HasFocus() and not query:IsInIMECompositionMode()
+        and query:GetText() == popup.searchText and query:GetCursorPosition() == #popup.searchText then
+        popup.completion = result
+        query:SetText(result.name)
+        query:HighlightText(result.completionStart, #result.name)
+        query:SetCursorPosition(result.completionStart)
     end
 end
 
@@ -967,30 +978,68 @@ local function BuildRuleSearch(page, input)
     local close = CreateFrame("Button", nil, popup, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 1, 1)
     close:SetScript("OnClick", function() popup:Hide() end)
-    Label(popup, L("Nom ou identifiant", "Name or ID"), 11, -11, 280, "GameFontNormalSmall")
+    Label(popup, L("Nom ou identifiant", "Name or ID"), 11, -11, 151, "GameFontNormalSmall")
+    local hint = Label(popup, L("Tabulation pour compléter", "Tab to complete"), 166, -11, 148, "GameFontDisableSmall")
+    hint:SetJustifyH("RIGHT")
     local query = CreateFrame("EditBox", nil, popup, "InputBoxTemplate")
     query:SetPoint("TOPLEFT", 13, -30)
     query:SetSize(316, 24)
     query:SetAutoFocus(false)
     query:SetMaxLetters(90)
     popup.query = query
-    query:SetScript("OnTextChanged", function(_, userInput)
+    query:SetScript("OnTextChanged", function(box, userInput)
         if not userInput or not popup:IsShown() then return end
+        local suggested = popup.completion
+        popup.searchText = box:GetText()
+        popup.completion = nil
         CancelRuleSearchTimer(popup)
         for _, row in ipairs(popup.rows) do row:SetEnabled(false) end
+        local removedSuggestion = suggested and popup.searchText == suggested.name:sub(1, suggested.completionStart)
+        local complete = not popup.deletionKey and not removedSuggestion
+            and box:GetCursorPosition() == #popup.searchText
         popup.timer = C_Timer.NewTimer(0.15, function()
             popup.timer = nil
-            UpdateRuleSearch(popup)
+            UpdateRuleSearch(popup, complete)
         end)
     end)
+    query:SetScript("OnKeyDown", function(_, key)
+        if key == "BACKSPACE" or key == "DELETE" then popup.deletionKey = key end
+    end)
+    query:SetScript("OnKeyUp", function(_, key)
+        if popup.deletionKey == key then popup.deletionKey = nil end
+    end)
+    query:SetScript("OnTabPressed", function(box)
+        if box:IsInIMECompositionMode() or not popup.searchText:find("%S") or tonumber(popup.searchText) then return end
+        if popup.timer then
+            CancelRuleSearchTimer(popup)
+            UpdateRuleSearch(popup)
+        end
+        local result = popup.completion or popup.rows[1].result
+        if not result then return end
+        popup.searchText, popup.completion = result.name, nil
+        box:SetText(result.name)
+        box:SetCursorPosition(#result.name)
+        UpdateRuleSearch(popup)
+    end)
     query:SetScript("OnEscapePressed", function() popup:Hide() end)
-    query:SetScript("OnEnterPressed", function()
+    query:SetScript("OnEnterPressed", function(box)
+        if box:IsInIMECompositionMode() then return end
         CancelRuleSearchTimer(popup)
         UpdateRuleSearch(popup)
-        if popup.count == 1 then ApplyRuleSearchResult(popup, popup.rows[1].result) end
+        local result = popup.rows[1].result
+        if not result then return end
+        local id = tonumber(popup.searchText)
+        local exactID = id and id == tonumber(result.value)
+        if result.ambiguousName and not exactID then return end
+        if popup.count > 1 and not exactID then
+            local suggested = popup.completion
+            if popup.searchText ~= result.name and (not suggested or result.value ~= suggested.value) then return end
+        end
+        ApplyRuleSearchResult(popup, result)
     end)
     popup:SetScript("OnHide", function()
         CancelRuleSearchTimer(popup)
+        popup.completion, popup.deletionKey = nil, nil
         query:ClearFocus()
     end)
 
@@ -1104,7 +1153,8 @@ local function BuildRules(frame, page)
             popup:Hide()
             return
         end
-        popup.query:SetText(input:GetText())
+        popup.searchText = input:GetText()
+        popup.query:SetText(popup.searchText)
         UpdateRuleSearch(popup)
         popup:Show()
         popup.query:SetFocus()
