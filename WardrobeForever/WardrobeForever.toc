@@ -1,0 +1,31 @@
+## Interface: 16001
+## Title: Wardrobe Forever
+## Notes: Native equipment sets, context rules and personal bank transfers.
+## Notes-frFR: Ensembles natifs, règles contextuelles et transferts de banque personnelle.
+## Notes-deDE: Ausrüstungssets, automatische Wechsel und Transfers zur persönlichen Bank.
+## Notes-esES: Conjuntos de equipo, reglas de cambio y transferencias con el banco personal.
+## Notes-esMX: Conjuntos de equipo, reglas de cambio y transferencias con el banco personal.
+## Notes-koKR: 장비 세트, 상황별 교체 규칙 및 개인 은행 이체 기능입니다.
+## Notes-ptBR: Conjuntos de equipamento, regras de troca e transferências com o banco pessoal.
+## Notes-ruRU: Комплекты экипировки, правила смены и перенос предметов в личный банк.
+## Notes-zhTW: 裝備套裝、情境切換規則及個人銀行存取功能。
+## Author: Padek-interactive
+## Version: 0.3.0
+## IconTexture: Interface\AddOns\WardrobeForever\Media\Icon
+## SavedVariablesPerCharacter: WardrobeForeverDB
+
+Locale.lua
+Locales\deDE.lua
+Locales\esES.lua
+Locales\koKR.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\zhTW.lua
+Core.lua
+Bank.lua
+UI.lua
+Quick.lua
+Guide.lua
+Compare.lua
+Minimap.lua
+SetEditor.lua

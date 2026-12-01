@@ -1,0 +1,5 @@
+<Bindings xmlns="http://www.blizzard.com/wow/ui/">
+    <Binding name="WARDROBEFOREVER_OPEN" header="WARDROBEFOREVER" category="ADDONS">WardrobeForever_OnBinding("open")</Binding>
+    <Binding name="WARDROBEFOREVER_EQUIP" header="WARDROBEFOREVER" category="ADDONS">WardrobeForever_OnBinding("equip")</Binding>
+    <Binding name="WARDROBEFOREVER_BAR" header="WARDROBEFOREVER" category="ADDONS">WardrobeForever_OnBinding("bar")</Binding>
+</Bindings>
